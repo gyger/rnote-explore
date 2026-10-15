@@ -134,8 +134,19 @@ impl StrokeStore {
         let mut widget_flags = WidgetFlags::default();
         let mut modified_keys = vec![];
 
-        let new_strokes = self
+        // Copy-on-write only the strokes the eraser touches: a copied stroke loses its
+        // cached rasters (see `RasterCache`).
+        let touched: Vec<StrokeKey> = self
             .stroke_keys_as_rendered_intersecting_bounds(viewport)
+            .into_iter()
+            .filter(|&key| {
+                self.stroke_components
+                    .get(key)
+                    .is_some_and(|stroke| eraser_bounds.intersects(&stroke.bounds()))
+            })
+            .collect();
+
+        let new_strokes = touched
             .into_iter()
             .flat_map(|key| {
                 let Some(stroke) = Arc::make_mut(&mut self.stroke_components)
@@ -248,5 +259,43 @@ impl StrokeStore {
         }
 
         (modified_keys, widget_flags)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use p2d::math::Vector2;
+    use rnote_compose::Style;
+    use rnote_compose::penpath::{Element, Segment};
+
+    fn line(from: Vector2, to: Vector2) -> Stroke {
+        let path = PenPath::new_w_segments(
+            Element::new(from, 1.0),
+            [Segment::LineTo {
+                end: Element::new(to, 1.0),
+            }],
+        );
+        Stroke::BrushStroke(BrushStroke::from_penpath(path, Style::default()))
+    }
+
+    /// The projector's raster cache keeps a stroke's raster while the stroke is the same
+    /// `Arc`. Copying strokes the eraser misses makes it redraw the whole page.
+    #[test]
+    fn splitting_leaves_missed_strokes_alone() {
+        let mut store = StrokeStore::default();
+        let hit = store.insert_stroke(line(Vector2::new(0.0, 0.0), Vector2::new(100.0, 0.0)), None);
+        let missed = store.insert_stroke(
+            line(Vector2::new(0.0, 500.0), Vector2::new(100.0, 500.0)),
+            None,
+        );
+        let held = store.get_stroke_arc(missed).unwrap();
+
+        let eraser = Aabb::from_half_extents(Vector2::new(50.0, 0.0).into(), Vector2::splat(5.0));
+        let viewport = Aabb::new(Vector2::splat(-1000.0), Vector2::splat(1000.0));
+        let (modified, _) = store.split_colliding_strokes(eraser, viewport);
+
+        assert!(modified.contains(&hit));
+        assert!(Arc::ptr_eq(&held, &store.get_stroke_arc(missed).unwrap()));
     }
 }
