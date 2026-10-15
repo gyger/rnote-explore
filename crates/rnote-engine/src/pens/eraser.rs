@@ -223,27 +223,24 @@ impl DrawableOnDoc for Eraser {
 fn erase(element: Element, engine_view: &mut EngineViewMut) -> WidgetFlags {
     // the widget_flags.store_modified flag is set in the `.trash_..()` methods
     let mut widget_flags = WidgetFlags::default();
+    let eraser_bounds = engine_view
+        .config
+        .pens_config
+        .eraser_config
+        .eraser_bounds(element);
+    // The eraser may work out of the main view, e.g. on the audience page of the projector.
+    let search_bounds = engine_view.camera.viewport().merged(&eraser_bounds);
 
     match &engine_view.config.pens_config.eraser_config.style {
         EraserStyle::TrashCollidingStrokes => {
-            widget_flags |= engine_view.store.trash_colliding_strokes(
-                engine_view
-                    .config
-                    .pens_config
-                    .eraser_config
-                    .eraser_bounds(element),
-                engine_view.camera.viewport(),
-            );
+            widget_flags |= engine_view
+                .store
+                .trash_colliding_strokes(eraser_bounds, search_bounds);
         }
         EraserStyle::SplitCollidingStrokes => {
-            let (modified_strokes, wf) = engine_view.store.split_colliding_strokes(
-                engine_view
-                    .config
-                    .pens_config
-                    .eraser_config
-                    .eraser_bounds(element),
-                engine_view.camera.viewport(),
-            );
+            let (modified_strokes, wf) = engine_view
+                .store
+                .split_colliding_strokes(eraser_bounds, search_bounds);
             widget_flags |= wf;
 
             engine_view.store.regenerate_rendering_for_strokes(
