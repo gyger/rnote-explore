@@ -84,10 +84,11 @@ mod imp {
             let Some(canvas) = obj.canvas() else {
                 return;
             };
-            if let Err(e) = canvas
-                .engine_ref()
-                .draw_zoom_to_gtk_snapshot(snapshot, obj.bounds())
-            {
+            if let Err(e) = canvas.engine_ref().draw_zoom_to_gtk_snapshot(
+                snapshot,
+                obj.bounds(),
+                crate::utils::frame_instant(&*obj),
+            ) {
                 error!("Snapshot zoom canvas failed, Err: {e:?}");
             }
         }
