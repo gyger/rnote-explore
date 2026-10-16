@@ -116,6 +116,7 @@ impl Engine {
         &self,
         snapshot: &gtk4::Snapshot,
         surface_bounds: p2d::bounding_volume::Aabb,
+        frame: std::time::Instant,
     ) -> anyhow::Result<()> {
         use crate::drawable::DrawableOnDoc;
         use crate::engine::EngineView;
@@ -148,6 +149,7 @@ impl Engine {
             doc_bounds,
             &self.zoom_rasters,
             self.penholder.current_pen_progress(),
+            &self.slides.view_at(self.lecturer_slide_view(), frame),
             paper,
         )?;
 

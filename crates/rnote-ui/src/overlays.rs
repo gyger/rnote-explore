@@ -159,11 +159,6 @@ impl RnOverlays {
         self.setup_tabview(appwindow);
     }
 
-    /// Show or hide the presentation button in the pen picker.
-    pub(crate) fn set_presentation_visible(&self, visible: bool) {
-        self.imp().penpicker.set_presentation_visible(visible);
-    }
-
     fn setup_colorpicker(&self, appwindow: &RnAppWindow) {
         let imp = self.imp();
 
