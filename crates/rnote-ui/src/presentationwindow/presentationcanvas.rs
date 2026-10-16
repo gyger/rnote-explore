@@ -60,6 +60,19 @@ mod imp {
             obj.set_cursor_from_name(Some("none"));
             obj.add_controller(self.pointer_controller.clone());
             self.setup_input();
+
+            // A playing slide is redrawn on this window's own frame clock. The redraws the
+            // main window passes on follow its screen's clock, which drifts against the
+            // projector's: now and then a frame would show twice or not at all.
+            obj.add_tick_callback(|presentationcanvas, _frame_clock| {
+                let playing = presentationcanvas
+                    .canvas()
+                    .is_some_and(|canvas| canvas.engine_ref().slides_playing());
+                if playing {
+                    presentationcanvas.queue_draw();
+                }
+                glib::ControlFlow::Continue
+            });
         }
 
         fn dispose(&self) {
@@ -177,6 +190,7 @@ impl RnPresentationCanvas {
     pub(crate) fn set_canvas(&self, canvas: Option<&RnCanvas>) {
         if let Some(previous) = self.canvas() {
             let _ = previous.engine_mut().presentation_set_visible(false);
+            previous.queue_draw();
         }
         self.imp().canvas.set(canvas);
 
@@ -185,6 +199,8 @@ impl RnPresentationCanvas {
             let _ =
                 engine.presentation_set_size(self.bounds().extents(), self.scale_factor() as f64);
             let _ = engine.presentation_set_visible(true);
+            drop(engine);
+            canvas.queue_draw();
         }
         self.queue_draw();
     }
