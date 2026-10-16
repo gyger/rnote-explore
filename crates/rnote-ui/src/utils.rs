@@ -11,6 +11,7 @@ use std::cell::Ref;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::slice::Iter;
+use std::time::{Duration, Instant};
 use tracing::error;
 
 /// The suffix delimiter when duplicating/renaming already existing files
@@ -26,6 +27,22 @@ where
     let filepath = filepath.as_ref().to_path_buf();
 
     blocking::unblock(move || rnote_engine::utils::atomic_save_to_file(filepath, bytes)).await
+}
+
+/// The time of the frame `widget` draws. Its frame clock ticks with the display, so
+/// animations drawn at it move evenly; the moment drawing starts varies from frame to frame.
+pub(crate) fn frame_instant(widget: &impl IsA<gtk4::Widget>) -> Instant {
+    let now = Instant::now();
+    let Some(clock) = widget.frame_clock() else {
+        return now;
+    };
+
+    // Both in microseconds of the monotonic clock.
+    let behind = gtk4::glib::monotonic_time() - clock.frame_time();
+    u64::try_from(behind)
+        .ok()
+        .and_then(|micros| now.checked_sub(Duration::from_micros(micros)))
+        .unwrap_or(now)
 }
 
 pub(crate) fn find_drafts() -> Vec<PathBuf> {

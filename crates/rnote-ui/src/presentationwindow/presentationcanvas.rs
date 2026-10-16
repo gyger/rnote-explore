@@ -60,6 +60,19 @@ mod imp {
             obj.set_cursor_from_name(Some("none"));
             obj.add_controller(self.pointer_controller.clone());
             self.setup_input();
+
+            // A playing slide is redrawn on this window's own frame clock. The redraws the
+            // main window passes on follow its screen's clock, which drifts against the
+            // projector's: now and then a frame would show twice or not at all.
+            obj.add_tick_callback(|presentationcanvas, _frame_clock| {
+                let playing = presentationcanvas
+                    .canvas()
+                    .is_some_and(|canvas| canvas.engine_ref().slides_playing());
+                if playing {
+                    presentationcanvas.queue_draw();
+                }
+                glib::ControlFlow::Continue
+            });
         }
 
         fn dispose(&self) {
@@ -95,10 +108,11 @@ mod imp {
             let Some(canvas) = obj.canvas() else {
                 return;
             };
-            if let Err(e) = canvas
-                .engine_ref()
-                .draw_audience_to_gtk_snapshot(snapshot, obj.bounds())
-            {
+            if let Err(e) = canvas.engine_ref().draw_audience_to_gtk_snapshot(
+                snapshot,
+                obj.bounds(),
+                crate::utils::frame_instant(&*obj),
+            ) {
                 error!("Snapshot presentation canvas failed, Err: {e:?}");
             }
         }
@@ -177,6 +191,7 @@ impl RnPresentationCanvas {
     pub(crate) fn set_canvas(&self, canvas: Option<&RnCanvas>) {
         if let Some(previous) = self.canvas() {
             let _ = previous.engine_mut().presentation_set_visible(false);
+            previous.queue_draw();
         }
         self.imp().canvas.set(canvas);
 
@@ -185,6 +200,8 @@ impl RnPresentationCanvas {
             let _ =
                 engine.presentation_set_size(self.bounds().extents(), self.scale_factor() as f64);
             let _ = engine.presentation_set_visible(true);
+            drop(engine);
+            canvas.queue_draw();
         }
         self.queue_draw();
     }
@@ -207,10 +224,11 @@ impl RnPresentationCanvas {
 
         // Through the engine, not the widget, which would recurse into the frozen branch.
         let snapshot = gtk4::Snapshot::new();
-        if let Err(e) = canvas
-            .engine_ref()
-            .draw_audience_to_gtk_snapshot(&snapshot, bounds)
-        {
+        if let Err(e) = canvas.engine_ref().draw_audience_to_gtk_snapshot(
+            &snapshot,
+            bounds,
+            std::time::Instant::now(),
+        ) {
             error!("Capturing the presentation still failed, Err: {e:?}");
             return None;
         }
