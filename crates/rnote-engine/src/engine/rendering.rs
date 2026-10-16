@@ -184,6 +184,15 @@ impl Engine {
             .store
             .stroke_keys_as_rendered_intersecting_bounds_partitioned(viewport);
 
+        let live = self.slides.view(self.lecturer_slide_view());
+        let canvas = crate::store::raster_cache::LiveCanvas {
+            live: &live,
+            cache: &self.live_rasters,
+            camera: &self.camera,
+            pen: self.penholder.current_pen_progress(),
+            tasks_tx: &self.tasks_tx,
+        };
+
         // push clip
         snapshot.push_clip(&graphene::Rect::from_p2d_aabb(doc_bounds));
 
@@ -197,7 +206,8 @@ impl Engine {
 
         // bottom image in blend (regular content)
         for &key in non_highlighter_keys.iter() {
-            self.store.draw_stroke_key_to_gtk_snapshot(snapshot, key);
+            self.store
+                .draw_stroke_key_to_gtk_snapshot(snapshot, key, &canvas);
         }
 
         // top image in blend (highlighter layer)
@@ -205,16 +215,22 @@ impl Engine {
             // pop blend bottom image
             snapshot.pop();
 
-            self.store.draw_stroke_key_to_gtk_snapshot(snapshot, key);
+            self.store
+                .draw_stroke_key_to_gtk_snapshot(snapshot, key, &canvas);
 
             // pop blend top image
             snapshot.pop();
         }
 
+        // Still frames of slides out of view are not kept.
+        self.live_rasters
+            .keep(non_highlighter_keys.into_iter().chain(highlighter_keys));
+
         // pop clip
         snapshot.pop();
 
         self.draw_origin_indicator_to_gtk_snapshot(snapshot)?;
+        self.draw_presented_border(snapshot);
         self.zoom_window
             .draw_box_to_gtk_snapshot(snapshot, &self.camera);
         self.tablet
@@ -358,6 +374,28 @@ impl Engine {
         }
 
         Ok(())
+    }
+
+    /// Frame the page the audience sees, so the lecturer knows what is projected.
+    #[cfg(feature = "ui")]
+    fn draw_presented_border(&self, snapshot: &gtk4::Snapshot) {
+        use crate::ext::GrapheneRectExt;
+        use gtk4::{gdk, graphene, gsk, prelude::*};
+
+        /// Width in screen pixels, independent of the zoom.
+        const PRESENTED_BORDER_WIDTH: f64 = 3.0;
+        const PRESENTED_BORDER_COLOR: gdk::RGBA = gdk::RGBA::new(0.86, 0.1, 0.1, 1.0);
+
+        if !self.presentation.visible() {
+            return;
+        }
+
+        let width = (PRESENTED_BORDER_WIDTH / self.camera.total_zoom()) as f32;
+        let rect = gsk::RoundedRect::from_rect(
+            graphene::Rect::from_p2d_aabb(self.audience_page()),
+            0.0,
+        );
+        snapshot.append_border(&rect, &[width; 4], &[PRESENTED_BORDER_COLOR; 4]);
     }
 
     /// Draw the document origin indicator cross.

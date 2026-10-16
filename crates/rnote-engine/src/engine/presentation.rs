@@ -5,6 +5,7 @@ use crate::WidgetFlags;
 use crate::engine::Engine;
 #[cfg(feature = "ui")]
 use crate::engine::EngineView;
+use crate::presentation::AudienceColumn;
 use p2d::bounding_volume::Aabb;
 use p2d::math::Vector2;
 
@@ -17,6 +18,11 @@ impl Engine {
     /// Set the audience window size in surface pixels.
     pub fn presentation_set_size(&mut self, size: Vector2, scale_factor: f64) -> WidgetFlags {
         self.presentation.set_size(size, scale_factor)
+    }
+
+    /// Show the audience the lecturer's page, or the first column of the lecturer's row.
+    pub fn presentation_set_audience_column(&mut self, column: AudienceColumn) -> WidgetFlags {
+        self.presentation.set_column(column)
     }
 
     pub fn presentation_set_blanked(&mut self, blanked: bool) -> WidgetFlags {
@@ -34,11 +40,35 @@ impl Engine {
         self.presentation.page_or(self.lecturer_page())
     }
 
-    /// The page under the center of the lecturer's viewport, clamped to the document.
+    /// The page the lecturer picked by touch or page step, else the one under the center of
+    /// the viewport.
+    pub(super) fn lecturer_page(&self) -> Aabb {
+        if let Some(page) = self.presentation.chosen_at(self.camera.offset()) {
+            return page;
+        }
+        self.page_at(self.camera.viewport_center())
+    }
+
+    /// Make `page` the lecturer's, until the view scrolls.
+    pub(super) fn present_page(&mut self, page: Aabb) -> WidgetFlags {
+        let page = self.page_at(page.center());
+        self.presentation.choose(page, self.camera.offset())
+    }
+
+    /// Present the page under a pen touch, unless the audience is held on a page.
+    pub(super) fn present_touched(&mut self, pos: Vector2) -> WidgetFlags {
+        let page = self.page_at(pos);
+        if self.presentation.page_locked() || self.lecturer_page() == page {
+            return WidgetFlags::default();
+        }
+        self.present_page(page)
+    }
+
+    /// The page at `pos`, clamped to the document.
     ///
     /// Pages tile from the coordinate origin, like `draw_format_borders_to_gtk_snapshot`, not
     /// from the document origin, which drifts with infinite layout padding.
-    fn lecturer_page(&self) -> Aabb {
+    fn page_at(&self, pos: Vector2) -> Aabb {
         let page_size = self.document.config.format.size();
         if page_size[0] <= 0.0 || page_size[1] <= 0.0 {
             return self.document.bounds();
@@ -47,7 +77,7 @@ impl Engine {
         let doc_bounds = self.document.bounds();
         let first_cell = (doc_bounds.mins / page_size).floor();
         let last_cell = (doc_bounds.maxs / page_size).ceil() - Vector2::ONE;
-        let cell = (self.camera.viewport_center() / page_size)
+        let cell = (pos / page_size)
             .floor()
             .clamp(first_cell, last_cell.max(first_cell));
 
@@ -107,6 +137,7 @@ impl Engine {
             page,
             &self.audience_rasters,
             self.penholder.current_pen_progress(),
+            &self.slides.view(crate::manimslide::SlideView::Audience),
             paper,
         )?;
 
@@ -125,6 +156,7 @@ impl Engine {
             page,
             &self.audience_rasters,
             self.penholder.current_pen_progress(),
+            &self.slides.view(crate::manimslide::SlideView::Audience),
             &self.tasks_tx,
         )
     }
@@ -244,6 +276,25 @@ mod tests {
     }
 
     #[test]
+    fn first_column_shows_the_lecturers_row() {
+        let mut engine = Engine::default();
+        let _ = engine.camera_set_size(Vector2::new(800.0, 600.0));
+        let page_size = engine.document.config.format.size();
+        engine.document.width = page_size[0] * 2.0;
+        engine.document.height = page_size[1] * 2.0;
+        let _ = engine.presentation_set_audience_column(AudienceColumn::First);
+
+        // The lecturer looks at column 2 of row 2.
+        let _ = engine
+            .camera
+            .set_viewport_center(Vector2::new(page_size[0] * 1.5, page_size[1] * 1.5));
+        assert_eq!(engine.audience_page().mins, Vector2::new(0.0, page_size[1]));
+
+        let _ = engine.presentation_set_audience_column(AudienceColumn::Follow);
+        assert_eq!(engine.audience_page().mins, page_size);
+    }
+
+    #[test]
     fn locking_holds_the_page_the_audience_sees() {
         let mut engine = Engine::default();
         let _ = engine.camera_set_size(Vector2::new(800.0, 600.0));
@@ -261,5 +312,44 @@ mod tests {
 
         let _ = engine.presentation_set_page_locked(false);
         assert_eq!(engine.audience_page(), engine.lecturer_page());
+    }
+
+    /// A window tall enough to show three pages whole, centered on the middle one.
+    fn engine_seeing_three_pages() -> (Engine, Vector2) {
+        let mut engine = Engine::default();
+        let page_size = engine.document.config.format.size();
+        let _ = engine.camera_set_size(Vector2::new(page_size[0] * 1.2, page_size[1] * 3.5));
+        engine.document.height = page_size[1] * 3.0;
+        let _ = engine
+            .camera
+            .set_viewport_center(Vector2::new(page_size[0] * 0.5, page_size[1] * 1.5));
+        (engine, page_size)
+    }
+
+    #[test]
+    fn touched_page_is_presented_until_scrolling() {
+        let (mut engine, page_size) = engine_seeing_three_pages();
+        assert_eq!(engine.audience_page().mins, Vector2::new(0.0, page_size[1]));
+
+        let _ = engine.present_touched(page_size * 0.5);
+        assert_eq!(engine.audience_page().mins, Vector2::ZERO);
+
+        let _ = engine.camera.set_viewport_center(
+            engine.camera.viewport_center() + Vector2::new(0.0, page_size[1] * 0.1),
+        );
+        assert_eq!(engine.audience_page().mins, Vector2::new(0.0, page_size[1]));
+    }
+
+    #[test]
+    fn touch_leaves_a_locked_page() {
+        let (mut engine, page_size) = engine_seeing_three_pages();
+        let locked = engine.audience_page();
+        let _ = engine.presentation_set_page_locked(true);
+
+        let _ = engine.present_touched(page_size * 0.5);
+        assert_eq!(engine.audience_page(), locked);
+
+        let _ = engine.presentation_set_page_locked(false);
+        assert_eq!(engine.audience_page(), locked);
     }
 }
