@@ -110,7 +110,7 @@ impl Engine {
             paper,
         )?;
 
-        self.draw_laser_to_gtk_snapshot(snapshot, &camera)?;
+        self.draw_pen_to_gtk_snapshot(snapshot, &camera)?;
         self.draw_tablet_to_gtk_snapshot(snapshot, &camera);
 
         snapshot.pop();
@@ -167,23 +167,36 @@ impl Engine {
         snapshot.restore();
     }
 
-    /// Draw the laser pointer, the only pen overlay the audience sees.
+    /// Whether the audience sees the pen: the laser pointer, or the eraser, so the room sees
+    /// what goes. Other pens show the tablet ring only.
+    #[cfg_attr(not(feature = "ui"), allow(dead_code))]
+    fn audience_sees_pen(&self) -> bool {
+        use crate::pens::PenStyle;
+        use crate::pens::pensconfig::toolsconfig::ToolStyle;
+
+        match self.current_pen_style_w_override() {
+            PenStyle::Eraser => true,
+            PenStyle::Tools => {
+                self.config.read().pens_config.tools_config.style == ToolStyle::Laser
+            }
+            _ => false,
+        }
+    }
+
+    /// Draw the pen overlay the audience sees, see [Self::audience_sees_pen].
     #[cfg(feature = "ui")]
-    fn draw_laser_to_gtk_snapshot(
+    fn draw_pen_to_gtk_snapshot(
         &self,
         snapshot: &gtk4::Snapshot,
         camera: &Camera,
     ) -> anyhow::Result<()> {
         use crate::drawable::DrawableOnDoc;
-        use crate::pens::PenStyle;
-        use crate::pens::pensconfig::toolsconfig::ToolStyle;
 
-        let config = self.config.read();
-        let laser_active = self.current_pen_style_w_override() == PenStyle::Tools
-            && config.pens_config.tools_config.style == ToolStyle::Laser;
-        if !laser_active {
+        if !self.audience_sees_pen() {
             return Ok(());
         }
+
+        let config = self.config.read();
 
         let engine_view = EngineView {
             tasks_tx: self.tasks_tx.clone(),
@@ -261,5 +274,22 @@ mod tests {
 
         let _ = engine.presentation_set_page_locked(false);
         assert_eq!(engine.audience_page(), engine.lecturer_page());
+    }
+
+    #[test]
+    fn audience_sees_the_laser_and_the_eraser_only() {
+        use crate::pens::PenStyle;
+        use crate::pens::pensconfig::toolsconfig::ToolStyle;
+
+        let mut engine = Engine::default();
+        engine.config.write().pens_config.tools_config.style = ToolStyle::Laser;
+        let mut sees = |style| {
+            let _ = engine.change_pen_style(style);
+            engine.audience_sees_pen()
+        };
+        assert!(sees(PenStyle::Eraser));
+        assert!(sees(PenStyle::Tools));
+        assert!(!sees(PenStyle::Brush));
+        assert!(!sees(PenStyle::Selector));
     }
 }

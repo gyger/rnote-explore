@@ -73,4 +73,46 @@ mod tests {
             .transform_point2(Vector2::new(960.0, 540.0));
         assert_relative_eq!(centre, page.center(), epsilon = 1e-6);
     }
+
+    /// The audience is held on a page while the lecturer looks elsewhere.
+    #[test]
+    fn eraser_reaches_the_audience_page_out_of_view() {
+        use crate::store::chrono_comp::StrokeLayer;
+        use crate::strokes::{BrushStroke, Stroke};
+        use rnote_compose::Style;
+        use rnote_compose::penpath::{Element, PenPath, Segment};
+        use std::collections::HashSet;
+
+        let mut engine = Engine::default();
+        let _ = engine.camera_set_size(Vector2::new(800.0, 600.0));
+        let page_size = engine.document.config.format.size();
+        engine.document.height = page_size[1] * 3.0;
+        let _ = engine.presentation_set_page_locked(true);
+        let _ = engine
+            .camera
+            .set_viewport_center(Vector2::new(page_size[0] * 0.5, page_size[1] * 2.5));
+
+        // A line across the middle of the audience page.
+        let middle = engine.audience_page().center();
+        let line = PenPath::new_w_segments(
+            Element::new(middle - Vector2::new(50.0, 0.0), 1.0),
+            [Segment::LineTo {
+                end: Element::new(middle + Vector2::new(50.0, 0.0), 1.0),
+            }],
+        );
+        let key = engine.store.insert_stroke(
+            Stroke::BrushStroke(BrushStroke::from_penpath(line, Style::default())),
+            Some(StrokeLayer::UserLayer(0)),
+        );
+
+        let _ = engine.handle_audience_pen_event(
+            PenEvent::Down {
+                element: Element::new(middle, 1.0),
+                modifier_keys: HashSet::new(),
+            },
+            Some(PenMode::Eraser),
+            Instant::now(),
+        );
+        assert_eq!(engine.store.trashed(key), Some(true));
+    }
 }
