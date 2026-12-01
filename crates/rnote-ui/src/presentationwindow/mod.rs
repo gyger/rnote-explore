@@ -308,6 +308,8 @@ impl RnPresentationWindow {
         let _ = engine.presentation_set_audience_column(column);
         drop(engine);
 
+        // The main canvas frames the presented page.
+        canvas.queue_draw();
         self.queue_redraw();
     }
 

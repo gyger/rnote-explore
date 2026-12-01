@@ -558,8 +558,16 @@ impl Engine {
             return (EventPropagation::Stop, widget_flags);
         }
 
-        self.penholder
-            .handle_pen_event(event, pen_mode, now, &mut engine_view_mut!(self))
+        // Writing on a page presents it.
+        let presented = match &event {
+            PenEvent::Down { element, .. } => self.present_touched(element.pos),
+            _ => WidgetFlags::default(),
+        };
+
+        let (propagation, widget_flags) =
+            self.penholder
+                .handle_pen_event(event, pen_mode, now, &mut engine_view_mut!(self));
+        (propagation, widget_flags | presented)
     }
 
     /// Handle a pressed shortcut key.

@@ -230,6 +230,7 @@ impl Engine {
         snapshot.pop();
 
         self.draw_origin_indicator_to_gtk_snapshot(snapshot)?;
+        self.draw_presented_border(snapshot);
         self.zoom_window
             .draw_box_to_gtk_snapshot(snapshot, &self.camera);
         self.tablet
@@ -373,6 +374,28 @@ impl Engine {
         }
 
         Ok(())
+    }
+
+    /// Frame the page the audience sees, so the lecturer knows what is projected.
+    #[cfg(feature = "ui")]
+    fn draw_presented_border(&self, snapshot: &gtk4::Snapshot) {
+        use crate::ext::GrapheneRectExt;
+        use gtk4::{gdk, graphene, gsk, prelude::*};
+
+        /// Width in screen pixels, independent of the zoom.
+        const PRESENTED_BORDER_WIDTH: f64 = 3.0;
+        const PRESENTED_BORDER_COLOR: gdk::RGBA = gdk::RGBA::new(0.86, 0.1, 0.1, 1.0);
+
+        if !self.presentation.visible() {
+            return;
+        }
+
+        let width = (PRESENTED_BORDER_WIDTH / self.camera.total_zoom()) as f32;
+        let rect = gsk::RoundedRect::from_rect(
+            graphene::Rect::from_p2d_aabb(self.audience_page()),
+            0.0,
+        );
+        snapshot.append_border(&rect, &[width; 4], &[PRESENTED_BORDER_COLOR; 4]);
     }
 
     /// Draw the document origin indicator cross.

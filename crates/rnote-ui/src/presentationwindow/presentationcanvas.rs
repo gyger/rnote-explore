@@ -190,6 +190,7 @@ impl RnPresentationCanvas {
     pub(crate) fn set_canvas(&self, canvas: Option<&RnCanvas>) {
         if let Some(previous) = self.canvas() {
             let _ = previous.engine_mut().presentation_set_visible(false);
+            previous.queue_draw();
         }
         self.imp().canvas.set(canvas);
 
@@ -198,6 +199,8 @@ impl RnPresentationCanvas {
             let _ =
                 engine.presentation_set_size(self.bounds().extents(), self.scale_factor() as f64);
             let _ = engine.presentation_set_visible(true);
+            drop(engine);
+            canvas.queue_draw();
         }
         self.queue_draw();
     }

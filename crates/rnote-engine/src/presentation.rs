@@ -39,9 +39,18 @@ pub struct Presentation {
     locked_page: Option<Aabb>,
     blanked: bool,
     column: AudienceColumn,
+    /// The page the lecturer picked by touch or page step, until the view scrolls.
+    chosen: Option<Chosen>,
     /// The page last drawn, to stay on while the rasters of the next one are made.
     #[cfg(feature = "ui")]
     shown_page: Cell<Option<Aabb>>,
+}
+
+/// A page picked while the lecturer's camera sat at `offset`.
+#[derive(Debug, Clone, Copy)]
+struct Chosen {
+    page: Aabb,
+    offset: Vector2,
 }
 
 /// Which page column of the lecturer's row the audience sees.
@@ -62,6 +71,7 @@ impl Default for Presentation {
             locked_page: None,
             blanked: false,
             column: AudienceColumn::default(),
+            chosen: None,
             #[cfg(feature = "ui")]
             shown_page: Cell::new(None),
         }
@@ -106,6 +116,20 @@ impl Presentation {
     pub(crate) fn set_column(&mut self, column: AudienceColumn) -> WidgetFlags {
         self.column = column;
         redraw()
+    }
+
+    /// Pick `page` as the lecturer's, while the camera stays at `offset`.
+    pub(crate) fn choose(&mut self, page: Aabb, offset: Vector2) -> WidgetFlags {
+        self.chosen = Some(Chosen { page, offset });
+        redraw()
+    }
+
+    /// The picked page, unless the camera moved away from `offset` since: scrolling
+    /// hands the choice back to the viewport center.
+    pub(crate) fn chosen_at(&self, offset: Vector2) -> Option<Aabb> {
+        self.chosen
+            .filter(|chosen| chosen.offset == offset)
+            .map(|chosen| chosen.page)
     }
 
     /// The page the audience sees: the locked one, else the lecturer's, moved to the
