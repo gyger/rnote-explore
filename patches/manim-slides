@@ -1,7 +1,7 @@
 Bottom: 311029e0135eee070838cf3ddf334f56d526cf5d
 Top:    886919f3f54aab68386c1c44c24c5128bff35698
 Author: Samuel Gyger <samuel.gyger@uni-saarland.de>
-Date:   2026-12-01 19:14:25 +0100
+Date:   2026-12-01 19:14:53 +0100
 
 Present Manim slides natively
 
@@ -27,7 +27,8 @@ Behaviour:
   presentation.loop repeats a part, presentation.skip goes on by
   itself. Space/PageDown forward, Shift+Space/PageUp back, also from
   the presentation window; buttons and a pause button in the
-  presentation controls.
+  presentation controls. The projector toolbar's pen button shows the
+  eraser while erasing.
 - Presented page: the page under the window center, or the page last
   touched with the pen (not while the page is locked) or stepped to.
   Stepping moves it to the next page and scrolls only to bring that
@@ -59,7 +60,10 @@ Approach:
   A take does not name its objects, so the converter follows them:
   each record goes on the track of the nearest equal object of the
   previous frame, not of the same list place. always_redraw scenes
-  shift the places when an object is dropped (stream.take).
+  shift the places when an object is dropped (stream.take). No object
+  goes on a track further than a few of its last steps or half the gap
+  to its nearest equal object: a wave front born where the list moved
+  its neighbour on is new, not that neighbour sliding back.
 - Cue flag: the driver patches ManimGX's Feeder.record (pinned version)
   to set flag bit 1<<32 on cue records; the take format is unchanged.
 - Storage: VectorImage.manim_slide (optional) holds the take (base64),
@@ -88,7 +92,13 @@ Approach:
 - The audience window redraws a playing slide on its own frame clock.
   Redraws passed on from the main window follow the main screen's
   clock, which drifts against the projector's (repeated or dropped
-  frames).
+  frames). Each window draws playing slides at its frame clock's time,
+  not when drawing starts: draws start unevenly (12-28 ms apart at
+  60 Hz) and slides trembled.
+- Only the slides of the presented row and the projector page play;
+  one left while playing jumps to its end, so no window redraws for a
+  slide out of view. Slides beyond the rows next to the presented one
+  are unloaded: decoded takes are large (always_redraw scenes).
 - A slide has one camera frame. A take whose camera moves (zoom, pan)
   is refused on import, as 3D scenes are.
 - Import converts each take once, on all cores; still frames are drawn
