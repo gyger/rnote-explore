@@ -1,7 +1,7 @@
 Bottom: ad4a65a2844fbc518b12037699dc66a657f9cc88
 Top:    311029e0135eee070838cf3ddf334f56d526cf5d
 Author: Samuel Gyger <samuel.gyger@uni-saarland.de>
-Date:   2026-12-01 19:14:03 +0100
+Date:   2026-12-01 19:14:10 +0100
 
 Write on the projector with a screenless tablet
 
@@ -19,6 +19,9 @@ Behaviour:
   only cue a screenless tablet gives. The system cursor is hidden on
   the projector.
 - The zoom box is not involved; it stays for pen input on the laptop.
+- The eraser works on the projector page also while the main window
+  shows another page (Lock Page), and the projector shows its square
+  like the laser pointer.
 - Tablet (pad) buttons work while the audience window has focus:
   it gets its own pad controller for the main window's pad actions.
 
@@ -37,7 +40,9 @@ Approach:
   unique Arc stays immediate while a pen works (the stroke being
   drawn; holding it would copy it per pen event) and is cached while
   the pen rests, so a document just opened is cached too. Both windows
-  now ~60 fps.
+  now ~60 fps. The split eraser copies only the strokes it touches; it
+  copied every stroke in view, so the projector re-rasterized its page
+  while erasing (~45 ms frames).
 - The audience cache never rasterizes while drawing: GTK draws every
   window on one thread, so a page rasterized there on each page change
   stalls the main canvas while scrolling. Before a draw the engine
