@@ -1,7 +1,7 @@
 {
   "version": 5,
-  "prev": "3b31df6002fa85b14320794d9f003510151af865",
-  "head": "94af4509930fb2965b57182d453e8ef84dc38d6b",
+  "prev": "bcdb12fbd55baca62aa6ad500540fb7bc24d857b",
+  "head": "9b0b627def21a2f9246c527f07ba6fa297650ebd",
   "applied": [
     "overlay-workflow",
     "windows-installer-ci",
@@ -10,11 +10,12 @@
     "zoom-window",
     "screen-ratio-formats",
     "dual-screen",
-    "projector-tablet",
-    "manim-slides",
     "refresh-temp"
   ],
-  "unapplied": [],
+  "unapplied": [
+    "projector-tablet",
+    "manim-slides"
+  ],
   "hidden": [],
   "patches": {
     "dual-screen": {
@@ -30,7 +31,7 @@
       "oid": "9c6f9cb27f98c8a54d172339dd3d96afd24bfa2a"
     },
     "refresh-temp": {
-      "oid": "94af4509930fb2965b57182d453e8ef84dc38d6b"
+      "oid": "9b0b627def21a2f9246c527f07ba6fa297650ebd"
     },
     "screen-ratio-formats": {
       "oid": "0b9707e573a57575c628ff2e0256d9065d61eb6b"
