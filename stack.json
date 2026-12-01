@@ -1,7 +1,7 @@
 {
   "version": 5,
-  "prev": "30148518253504fedd34805c3d3ffaea23de87e6",
-  "head": "38d8875cb649e67ba6ddc3bc902b01cc809e78fa",
+  "prev": "546887e1df55bce3eafc84576d3289249611b585",
+  "head": "516a79677b58d83e4e22bd67228c601b3d8fe6b0",
   "applied": [
     "overlay-workflow",
     "windows-installer-ci",
@@ -11,7 +11,8 @@
     "screen-ratio-formats",
     "dual-screen",
     "projector-tablet",
-    "manim-slides"
+    "manim-slides",
+    "refresh-temp"
   ],
   "unapplied": [],
   "hidden": [],
@@ -27,6 +28,9 @@
     },
     "projector-tablet": {
       "oid": "9c6f9cb27f98c8a54d172339dd3d96afd24bfa2a"
+    },
+    "refresh-temp": {
+      "oid": "516a79677b58d83e4e22bd67228c601b3d8fe6b0"
     },
     "screen-ratio-formats": {
       "oid": "0b9707e573a57575c628ff2e0256d9065d61eb6b"
