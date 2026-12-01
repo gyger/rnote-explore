@@ -397,7 +397,6 @@ impl RnAppWindow {
         let shown = self
             .presentation_window()
             .is_some_and(|window| window.is_visible());
-        self.overlays().set_presentation_visible(shown);
         let monitor_count = WidgetExt::display(self).monitors().n_items();
 
         for name in PRESENTATION_TOGGLES {

@@ -29,8 +29,6 @@ mod imp {
         #[template_child]
         pub(crate) tools_toggle: TemplateChild<ToggleButton>,
         #[template_child]
-        pub(crate) presentation_separator: TemplateChild<gtk4::Separator>,
-        #[template_child]
         pub(crate) presentation_toggle: TemplateChild<ToggleButton>,
         #[template_child]
         pub(crate) undo_button: TemplateChild<Button>,
@@ -112,17 +110,6 @@ impl RnPenPicker {
 
     pub(crate) fn redo_button(&self) -> Button {
         self.imp().redo_button.get()
-    }
-
-    /// Show the presentation button, while there is an audience window to control.
-    pub(crate) fn set_presentation_visible(&self, visible: bool) {
-        let imp = self.imp();
-
-        imp.presentation_separator.set_visible(visible);
-        imp.presentation_toggle.set_visible(visible);
-        if !visible {
-            imp.presentation_toggle.set_active(false);
-        }
     }
 
     pub(crate) fn init(&self, appwindow: &RnAppWindow) {

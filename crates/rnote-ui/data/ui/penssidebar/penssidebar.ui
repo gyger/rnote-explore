@@ -119,6 +119,19 @@
                 <property name="margin_end">6</property>
                 <child>
                   <object class="GtkToggleButton">
+                    <property name="icon_name">presentation-symbolic</property>
+                    <property name="tooltip_text" translatable="yes">Presentation: show the audience window (F8)</property>
+                    <property name="action-name">win.presentation</property>
+                    <style>
+                      <class name="flat" />
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkSeparator" />
+                </child>
+                <child>
+                  <object class="GtkToggleButton">
                     <property name="icon_name">presentation-lock-page-symbolic</property>
                     <property name="tooltip_text" translatable="yes">Lock Page: hold the audience on this page while you look elsewhere</property>
                     <property name="action-name">win.presentation-lock-page</property>
