@@ -1,7 +1,7 @@
 Bottom: 608fa339cfee79f0efb6f6b9393c67141a552139
 Top:    bfd0f6c1251ba45fb9c1967522e9a204521b5a80
 Author: Samuel Gyger <samuel.gyger@uni-saarland.de>
-Date:   2026-12-01 12:56:47 +0100
+Date:   2026-12-01 12:57:07 +0100
 
 Present Manim slides natively
 
@@ -27,7 +27,13 @@ Behaviour:
   presentation.loop repeats a part, presentation.skip goes on by
   itself. Space/PageDown forward, Shift+Space/PageUp back, also from
   the presentation window; buttons and a pause button in the
-  presentation controls. Stepping centers whole pages.
+  presentation controls.
+- Presented page: the page under the window center, or the page last
+  touched with the pen (not while the page is locked) or stepped to.
+  Stepping moves it to the next page and scrolls only to bring that
+  page in whole, so a tall window can present its top page. Scrolling
+  returns to the center page. The main canvas frames it in red while
+  the presentation window is open; slide keys act on its slide.
 - Cues: objects with `rnote_cue` set are for the lecturer only (what to
   write by hand, hints). Never in the presentation window; with a notes
   column only on the copy, otherwise on the slide.
@@ -95,5 +101,3 @@ File format: additive optional field only. Needs uv only to import or
 update, not to open or present.
 
 Assisted by: Claude Code / Opus 5.5
-
-Refresh of dual-screen

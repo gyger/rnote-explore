@@ -1,7 +1,7 @@
 {
   "version": 5,
-  "prev": "90ecec55cdeeefdc7eb3a663aaf325243f8d6a3b",
-  "head": "893bef13a4cea402e47d97d07d98d976f5a65b37",
+  "prev": "168a4219197ae9189f6f3da43781b227ac5e5873",
+  "head": "fcc09be9a629901f6734de4f572519336d54b98a",
   "applied": [
     "overlay-workflow",
     "windows-installer-ci",
@@ -20,7 +20,7 @@
       "oid": "fd9b3d67d2d8418feb63f428bf34acb189272077"
     },
     "manim-slides": {
-      "oid": "893bef13a4cea402e47d97d07d98d976f5a65b37"
+      "oid": "fcc09be9a629901f6734de4f572519336d54b98a"
     },
     "overlay-workflow": {
       "oid": "9f9afdf244ce6d9b17e269c3c3a1422a7cb25b45"
