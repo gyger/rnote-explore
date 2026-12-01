@@ -1,7 +1,7 @@
 Bottom: 608fa339cfee79f0efb6f6b9393c67141a552139
-Top:    c21304fcdaa1d1625e8e337073e6ce10386ca55e
+Top:    2625fa5277f4f0087c94aa5ff617a20b42ab0ae4
 Author: Samuel Gyger <samuel.gyger@uni-saarland.de>
-Date:   2026-12-01 10:53:57 +0100
+Date:   2026-12-01 12:56:47 +0100
 
 Present Manim slides natively
 
@@ -95,3 +95,5 @@ File format: additive optional field only. Needs uv only to import or
 update, not to open or present.
 
 Assisted by: Claude Code / Opus 5.5
+
+Refresh of dual-screen
