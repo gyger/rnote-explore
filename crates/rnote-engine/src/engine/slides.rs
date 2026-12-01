@@ -16,7 +16,7 @@ use crate::manimslide::{Position, Step};
 use crate::pens::PenStyle;
 use crate::store::StrokeKey;
 use crate::strokes::Stroke;
-use p2d::bounding_volume::Aabb;
+use p2d::bounding_volume::{Aabb, BoundingVolume};
 use p2d::math::Vector2;
 use rnote_compose::penevent::{KeyboardKey, ModifierKey};
 use rnote_compose::shapes::Shapeable;
@@ -210,10 +210,10 @@ impl Engine {
         crate::manimslide::SlideView::Lecturer(self.config.read().lecturer_slides)
     }
 
-    /// The live slide of the page row in view: the one under the center, else the
+    /// The live slide of the lecturer's page row: the one on that page, else the
     /// leftmost, e.g. while the lecturer looks at the notes column.
     fn slide_in_view(&self) -> Option<StrokeKey> {
-        let center = self.camera.viewport_center();
+        let center = self.lecturer_page().center();
         let page_height = self.document.config.format.height();
         let top = (center[1] / page_height).floor() * page_height;
         let row = Aabb::new(
@@ -294,22 +294,26 @@ impl Engine {
         redraw()
     }
 
-    /// Center the view on the neighbouring page: its slide plays, or shows its end going back.
+    /// Move the lecturer's page to its neighbour: its slide plays, or shows its end going back.
     ///
-    /// Pages tile from the coordinate origin. Example: the center at 1.3 page heights is on
-    /// page 1, so `Next` centers page 2 at 2.5 page heights, whatever the scroll position.
+    /// The view scrolls only to bring that page in whole, centering it. Example: a window
+    /// showing pages 1 to 3 steps from page 1 to page 2 without moving.
     fn slide_page_step(&mut self, step: PageStep) -> WidgetFlags {
         let page_height = self.document.config.format.height();
-        let center = self.camera.viewport_center();
-        let page = (center[1] / page_height).floor();
-        let target = match step {
-            PageStep::Previous => page - 1.0,
-            PageStep::Next => page + 1.0,
+        let shift = match step {
+            PageStep::Previous => Vector2::new(0.0, -page_height),
+            PageStep::Next => Vector2::new(0.0, page_height),
         };
+        let page = self.lecturer_page();
+        let target = Aabb::new(page.mins + shift, page.maxs + shift);
 
-        let new_center = Vector2::new(center[0], (target + 0.5) * page_height);
-        let offset = new_center * self.camera.total_zoom() - self.camera.size() * 0.5;
-        let widget_flags = self.camera_set_offset_expand(offset);
+        let mut widget_flags = WidgetFlags::default();
+        if !self.camera.viewport().contains(&target) {
+            let offset =
+                target.center() * self.camera.total_zoom() - self.camera.size() * 0.5;
+            widget_flags |= self.camera_set_offset_expand(offset);
+        }
+        widget_flags |= self.present_page(target);
 
         // The page stepped to follows the setting, whatever the one left showed.
         let in_view = self.slide_in_view();
@@ -402,6 +406,23 @@ mod tests {
         let _ = engine.slide_back();
         assert_eq!(engine.slide_in_view(), Some(first));
         assert_eq!(engine.slides.position(first), Position::End);
+    }
+
+    #[test]
+    fn page_steps_keep_a_page_in_view_where_it_is() {
+        let (mut engine, [first, second]) = engine_with_slides();
+        let page = engine.document.config.format.size();
+        let _ = engine.camera_set_size(Vector2::new(page[0] * 1.2, page[1] * 2.5));
+        let _ = engine.camera.set_viewport_center(Vector2::new(page[0] * 0.5, page[1]));
+        let offset = engine.camera.offset();
+
+        let _ = engine.present_touched(page * 0.5);
+        assert_eq!(engine.slide_in_view(), Some(first));
+
+        let _ = engine.slide_page_step(PageStep::Next);
+        assert_eq!(engine.slide_in_view(), Some(second));
+        assert_eq!(engine.audience_page().mins, Vector2::new(0.0, page[1]));
+        assert_eq!(engine.camera.offset(), offset);
     }
 
     #[test]
