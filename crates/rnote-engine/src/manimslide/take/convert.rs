@@ -658,12 +658,44 @@ fn anchor(state: &NodeState) -> [f64; 2] {
     [middle(0), middle(1)]
 }
 
+/// Numbers of an object's ink: fill RGB, then stroke RGB.
+const INK: usize = 6;
+const RGB: usize = 3;
+
+/// The colours of a state, to tell equal shapes apart; opacity is left out, so a fade
+/// keeps its ink.
+fn ink(state: &NodeState) -> [f64; INK] {
+    let NodeState::Path(path) = state else {
+        return [0.0; INK];
+    };
+
+    let channel = |rows: &[f64], i: usize| rows.get(i).copied().unwrap_or(0.0);
+    std::array::from_fn(|i| match i {
+        0..RGB => channel(&path.fill, i),
+        _ => channel(&path.stroke, i - RGB),
+    })
+}
+
 /// What tells a drawn object from the others of its shot.
 #[derive(Debug, Clone, Copy)]
 struct Object {
     /// Its shapes: equal objects, e.g. the pearls of a stream, share them.
     keys: (u64, u64),
     anchor: [f64; 2],
+    /// Its colours: fill RGB, then stroke RGB.
+    ink: [f64; INK],
+}
+
+impl Object {
+    /// Colours closer than this in every channel pass for the same ink, e.g. neighbours of
+    /// a stream coloured along its way.
+    const SAME_INK: f64 = 0.1;
+
+    /// Whether `other` could be taken for this object: the same shapes in the same ink.
+    fn alike(&self, other: &Object) -> bool {
+        let same_ink = |(a, b): (&f64, &f64)| (a - b).abs() < Self::SAME_INK;
+        self.keys == other.keys && self.ink.iter().zip(&other.ink).all(same_ink)
+    }
 }
 
 /// Follows the objects from shot to shot, each on its own track.
@@ -688,7 +720,7 @@ struct Objects {
     last: Vec<Object>,
     /// Per track, how far its object moved into the last shot; 0 for one that just appeared.
     steps: Vec<f64>,
-    /// Per track, the distance to the nearest equal object of the last shot; infinite for
+    /// Per track, the distance to the nearest object alike of the last shot; infinite for
     /// one without.
     gaps: Vec<f64>,
     /// The tracks the previous shot showed, by place.
@@ -733,11 +765,13 @@ impl Objects {
             return Some(track);
         }
 
+        // Off its place, only its ink tells the object from the other equal shapes.
         let nearest = self
             .previous
             .iter()
             .copied()
             .filter(fits)
+            .filter(|&track| self.last[track].alike(object))
             .min_by(|&a, &b| distance(a).total_cmp(&distance(b)));
         let reaches = |track: usize| distance(track) <= self.reach(track);
         let nearest = nearest.filter(|&track| reaches(track));
@@ -781,6 +815,7 @@ impl Objects {
         self.last.push(Object {
             keys: (0, 0),
             anchor: [0.0, 0.0],
+            ink: [0.0; INK],
         });
         self.steps.push(0.0);
         self.gaps.push(f64::INFINITY);
@@ -816,7 +851,7 @@ impl Objects {
         }
         self.previous = shown.to_vec();
 
-        // Gaps between equal objects; grouped, as a shot of text holds many objects.
+        // Gaps between objects alike; grouped, as a shot of text holds many objects.
         let mut groups: HashMap<(u64, u64), Vec<usize>> = HashMap::new();
         for &track in shown {
             groups.entry(self.last[track].keys).or_default().push(track);
@@ -826,7 +861,7 @@ impl Objects {
                 let anchor = self.last[track];
                 self.gaps[track] = group
                     .iter()
-                    .filter(|&&other| other != track)
+                    .filter(|&&other| other != track && self.last[other].alike(&anchor))
                     .map(|&other| self.distance(other, &anchor))
                     .fold(f64::INFINITY, f64::min);
             }
@@ -870,6 +905,7 @@ pub(super) fn slide_of(take: &Take) -> anyhow::Result<Slide> {
             let object = Object {
                 keys: (rec.key(KEY1), rec.key(KEY2)),
                 anchor: anchor(&state),
+                ink: ink(&state),
             };
             let index = states.add(state);
 
@@ -946,6 +982,7 @@ mod tests {
         let crest = |x: f64| Object {
             keys: (1, 2),
             anchor: [x, 0.0],
+            ink: [0.0; INK],
         };
         let mut objects = Objects::default();
         for x in [WAVELENGTH, 2.0 * WAVELENGTH] {
@@ -968,6 +1005,7 @@ mod tests {
         let front = |x: f64| Object {
             keys: (1, 2),
             anchor: [x, 0.0],
+            ink: [0.0; INK],
         };
         let mut objects = Objects::default();
         let xs = [SPACING, 2.0 * SPACING, 3.0 * SPACING];
@@ -988,5 +1026,39 @@ mod tests {
             assert_eq!(track, Some(shown[place]), "front {place}");
             taken.push(shown[place]);
         }
+    }
+
+    /// Two arrow heads at one spot, e.g. a phasor ending where the sum ends, redrawn every
+    /// frame. They differ in colour, so neither can be taken for the other, however near:
+    /// each goes on in its place, as far as it moved.
+    ///
+    /// ```text
+    ///  shot n      >>            red and black head, 0.02 apart
+    ///  shot n+1          >>      both 0.3 on: further than the gap between them
+    /// ```
+    #[test]
+    fn near_objects_of_other_ink_are_followed() {
+        const GAP: f64 = 0.02;
+        const MOVE: f64 = 0.3;
+        const RED: [f64; INK] = [0.7, 0.3, 0.2, 0.7, 0.3, 0.2];
+        const BLACK: [f64; INK] = [0.1; INK];
+        let head = |x: f64, ink: [f64; INK]| Object {
+            keys: (1, 2),
+            anchor: [x, 0.0],
+            ink,
+        };
+        let mut objects = Objects::default();
+        let mut shown = Vec::new();
+        for (x, ink) in [(0.0, RED), (GAP, BLACK)] {
+            let track = objects.free_track();
+            objects.show(track, head(x, ink), 0.0, 0, Ease::Step);
+            shown.push(track);
+        }
+        objects.end_shot(0.0, &shown);
+
+        let red = objects.follow(0, &head(MOVE, RED), &[], |_| true);
+        assert_eq!(red, Some(shown[0]));
+        let black = objects.follow(1, &head(GAP + MOVE, BLACK), &shown[..1], |_| true);
+        assert_eq!(black, Some(shown[1]));
     }
 }
