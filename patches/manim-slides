@@ -1,7 +1,7 @@
 Bottom: 311029e0135eee070838cf3ddf334f56d526cf5d
 Top:    70e61995344920520001f2fa4776a1205d062f52
 Author: Samuel Gyger <samuel.gyger@uni-saarland.de>
-Date:   2026-12-09 13:13:31 +0100
+Date:   2026-12-09 13:13:44 +0100
 
 Present Manim slides natively
 
@@ -64,6 +64,8 @@ Approach:
   goes on a track further than a few of its last steps or half the gap
   to its nearest equal object: a wave front born where the list moved
   its neighbour on is new, not that neighbour sliding back.
+  Equal shapes of another colour do not count as equal there: arrow
+  heads meeting at one point (phasors and their sum) keep their tracks.
 - Cue flag: the driver patches ManimGX's Feeder.record (pinned version)
   to set flag bit 1<<32 on cue records; the take format is unchanged.
 - Storage: VectorImage.manim_slide (optional) holds the take (base64),
